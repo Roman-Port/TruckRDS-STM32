@@ -1,0 +1,382 @@
+// Driver for ST7066U display controller, 4-bit mode
+
+#include <core/util/display.h>
+#include <stdint.h>
+#include <assert.h>
+#include "stm32c0xx_hal.h"
+#include "main.h"
+
+/*
+ * PINOUT, PB0:
+ * 0-3 : D0-3
+ * 4   : R/W
+ * 5   : E1
+ * 6   : RS
+ * 7   : E2
+ */
+
+#define DISP_DATA_MASK 0b1111
+#define DISP_PIN_RW (1 << 4)
+#define DISP_PIN_RS (1 << 6)
+#define DISP_GPIO_PORT GPIOB
+#define DISP_OP_WAIT 1
+#define DISP_WIDTH 40
+
+#define DISP_BITBANG_DELAY 100 /* can likely go faster but this is good enough */
+
+/*
+ * Waits a short amount of time for operations.
+ * us: Delay in uS
+ */
+static void disp_delay_us(uint16_t us) {
+	//The delay uses TIM17 - Operating with prescaler equal to processor freq in MHz. This makes each tick of the timer = 1 uS
+
+	//Reset the timer
+	__HAL_TIM_SET_COUNTER(&htim17, 0);
+
+	//Wait for it to reach the value
+	while (__HAL_TIM_GET_COUNTER(&htim17) < us);
+}
+
+/*
+ * Writes a nibble of data to controller.
+ * data: 4-bit nibble ALREADY MASKED.
+ * rs: Boolean - Instruction/Data register select.
+ * ctrlE: E1 or E2 to assert to pick which controller (or both) to interact with.
+ */
+void disp_raw_write_nibble(uint8_t data, int rs, int ctrlE) {
+	//Clear all pins
+	HAL_GPIO_WritePin(DISP_GPIO_PORT, 0xFF, GPIO_PIN_RESET);
+
+	//Write nibble of data
+	uint16_t pins = data | ctrlE;
+	if (rs)
+		pins |= DISP_PIN_RS;
+	HAL_GPIO_WritePin(DISP_GPIO_PORT, pins, GPIO_PIN_SET);
+
+	//Wait for execution and then reset enable bit
+	disp_delay_us(DISP_BITBANG_DELAY);
+
+	//Reset enable
+	HAL_GPIO_WritePin(DISP_GPIO_PORT, DISP_PIN_EX, GPIO_PIN_RESET);
+}
+
+/*
+ * Writes data to the controller.
+ * data: 8-bit value to be written.
+ * rs: Boolean - Instruction/Data register select.
+ * ctrlE: E1 or E2 to assert to pick which controller (or both) to interact with.
+ */
+void disp_raw_write(uint8_t data, int rs, int ctrlE) {
+	//Write each nibble
+	disp_raw_write_nibble(data >> 4, rs, ctrlE);
+	disp_delay_us(DISP_BITBANG_DELAY);
+	disp_raw_write_nibble(data & 0xF, rs, ctrlE);
+}
+
+/*
+ * Transfers data to the controller once the address has already been set.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * data: Data to read from.
+ * len: Number of bytes to transmit.
+ */
+static void disp_transfer_mem(int ctrlE, const char* data, int len) {
+	for (int i = 0; i < len; i++) {
+		//Write and perform wait
+		disp_raw_write(data[i], 1, ctrlE);
+		disp_delay_us(80); // 37 uS min
+	}
+}
+
+/* LOW-LEVEL PUBLIC API */
+
+/*
+ * Clears the display directly, skipping the buffer.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ */
+void disp_clear_ll(int ctrlE) {
+	disp_raw_write(0b00000001, 0, ctrlE);
+	HAL_Delay(2); // 1.52 ms min
+}
+
+/*
+ * Returns home.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ */
+void disp_return_home(int ctrlE) {
+	disp_raw_write(0b00000010, 0, ctrlE);
+	HAL_Delay(2); // 1.52 ms min
+}
+
+/*
+ * Configures entry mode of the display.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * inc: Flag; If set, cursor/RAM pointer advances by 1, otherwise it is subtracted by 1
+ * shift: Flag; If set, perform shift of display.
+ */
+void disp_set_entry_mode(int ctrlE, int inc, int shift) {
+	//Prepare command
+	uint8_t cmd = 0b00000100;
+	cmd |= (inc & 1) << 1;
+	cmd |= (shift & 1);
+
+	//Write to display
+	disp_raw_write(cmd, 0, ctrlE);
+	disp_delay_us(40); // 37 uS min
+}
+
+/*
+ * Configures display on/off as well as cursor settings.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * dispOn: Flag; If set, turn on display.
+ * cursorOn: Flag; If set, cursor is on.
+ * cursorBlink: Flag; If set, cursor blinks.
+ */
+void disp_set_power(int ctrlE, int dispOn, int cursorOn, int cursorBlink) {
+	//Prepare command
+	uint8_t cmd = 0b00001000;
+	cmd |= (dispOn & 1) << 2;
+	cmd |= (cursorOn & 1) << 1;
+	cmd |= (cursorBlink & 1);
+
+	//Write to display
+	disp_raw_write(cmd, 0, ctrlE);
+	disp_delay_us(40); // 37 uS min
+}
+
+/*
+ * Shifts either the display or cursor left or right.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * shiftDisp: Flag; If set, shifts display, otherwise shifts cursor.
+ * shiftRight: Flag; If set, shifts display/cursor right, otherwise shifts it left.
+ */
+void disp_shift(int ctrlE, int shiftDisp, int shiftRight) {
+	//Prepare command
+	uint8_t cmd = 0b00010000;
+	cmd |= (shiftDisp & 1) << 3;
+	cmd |= (shiftRight & 1) << 2;
+
+	//Write to display
+	disp_raw_write(cmd, 0, ctrlE);
+	disp_delay_us(40); // 37 uS min
+}
+
+/*
+ * Configures display functionality. Since driver is only 4-bit mode, forces this mode to always be set.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * dispLineNum: Flag; If set, configures controller for 2-line mode. Otherwise sets up for 1-line mode.
+ * fontHeight: Flag; If set, configures for 5x11 font, otherwise 5x8 font.
+ */
+void disp_set_func(int ctrlE, int dispLineNum, int fontHeight) {
+	//Prepare command
+	uint8_t cmd = 0b00100000;
+	cmd |= (dispLineNum & 1) << 3;
+	cmd |= (fontHeight & 1) << 2;
+
+	//Write to display
+	disp_raw_write(cmd, 0, ctrlE);
+	disp_delay_us(40); // 37 uS min
+}
+
+/*
+ * Writes data directly to CGRAM (character generator RAM).
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * addr: 6-bit address to write to.
+ * data: Data to transfer.
+ * len: Number of bytes to transfer.
+ */
+void disp_ll_write_cgram(int ctrlE, int addr, const char* data, int len) {
+	//Prepare command
+	uint8_t cmd = 0b01000000;
+	cmd |= addr & 0b111111;
+
+	//Write to display
+	disp_raw_write(cmd, 0, ctrlE);
+	disp_delay_us(40); // 37 uS min
+
+	//Perform transfer
+	disp_transfer_mem(ctrlE, data, len);
+}
+
+/*
+ * Writes data directly to DDRAM (data RAM).
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * addr: 7-bit address to write to.
+ * data: Data to transfer.
+ * len: Number of bytes to transfer.
+ */
+void disp_ll_write_ddram(int ctrlE, int addr, const char* data, int len) {
+	//Prepare command
+	uint8_t cmd = 0b10000000;
+	cmd |= addr & 0b1111111;
+
+	//Write to display
+	disp_raw_write(cmd, 0, ctrlE);
+	disp_delay_us(40); // 37 uS min
+
+	//Perform transfer
+	if (len > 0)
+		disp_transfer_mem(ctrlE, data, len);
+}
+
+/* HIGH-LEVEL PUBLIC API */
+
+#define CANVAS_SIZE 160
+
+static char disp_canvas[CANVAS_SIZE]; // Temporary location where rendering is done to
+static int disp_canvas_cursor = 0; // Cursor in the canvas
+
+/*
+ * Clears the buffer.
+ */
+void disp_clear() {
+	for (int i = 0; i < CANVAS_SIZE; i++)
+		disp_canvas[i] = ' ';
+}
+
+/*
+ * Clears just a single line.
+ * lineNum: The line number, 0-3, to use.
+ */
+void disp_clear_line(int lineNum) {
+	disp_set_cursor(lineNum, 0);
+	for (int i = 0; i < 40; i++)
+		disp_canvas[i] = ' ';
+}
+
+/*
+ * Sets the row/column of the current memory cursor.
+ * row: Row 0-3
+ * col: Column 0-39
+ */
+void disp_set_cursor(int row, int col) {
+	//Update
+	disp_canvas_cursor = (row * 40) + col;
+}
+
+/*
+ * Writes text at the current memory location.
+ * data: Data to write
+ * len: Number of characters to write if >= 0; IF -1, automatically writes to null terminator.
+ */
+void disp_write_text(const char* data, int len) {
+	//If len == -1, automatically read to null terminator
+	if (len == -1) {
+		len = 0;
+		while (data[len] != 0)
+			len++;
+	}
+
+	//Copy
+	for (int i = 0; i < len; i++) {
+		assert(i >= 0 && i < CANVAS_SIZE);
+		disp_canvas[disp_canvas_cursor++] = data[i];
+	}
+}
+
+/*
+ * Writes a single character to the cursor location.
+ * data: The single character to write.
+ */
+void disp_write_char(char data) {
+	//Perform write
+	disp_write_text(&data, 1);
+}
+
+/*
+ * Writes a line of data to the display, automatically choosing a controller. You should avoid spanning lines.
+ * row: Row 0-3
+ * col: Column 0-39
+ * data: Data to write
+ * len: Number of characters to write if >= 0; IF -1, automatically writes to null terminator.
+ */
+void disp_write_text_at(int row, int col, const char* data, int len) {
+	//Move cursor
+	disp_set_cursor(row, col);
+
+	//Write
+	disp_write_text(data, len);
+}
+
+/*
+ * Fluses unsaved changes to the buffer.
+ */
+void disp_flush() {
+	//For now, just copy all
+	disp_ll_write_ddram(DISP_PIN_E1, 0, &disp_canvas[0], 40);
+	disp_ll_write_ddram(DISP_PIN_E1, 0x40, &disp_canvas[40], 40);
+	disp_ll_write_ddram(DISP_PIN_E2, 0, &disp_canvas[80], 40);
+	disp_ll_write_ddram(DISP_PIN_E2, 0x40, &disp_canvas[120], 40);
+}
+
+/*
+ * Writes an 8-byte glyph to CGRAM. Assumes 5x8 characters.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * index: The character index to use. There are 8 available slots.
+ * data: Character data.
+ */
+void disp_upload_font(int ctrlE, int index, uint64_t data) {
+	disp_ll_write_cgram(ctrlE, index << 3, (char*)&data, 8);
+}
+
+/*
+ * Renders a test page to the display.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * iterations: Number of times to run the function, or -1 to run indefinately
+ * delay: Delay between each page, in milliseconds; May be 0
+ */
+void disp_render_test(int ctrlE, int iterations, int delay) {
+	int iteration = 0;
+	char buffer[80];
+	uint8_t nextChar = 0;
+	while (iterations == -1 || iteration++ < iterations) {
+		//Fill buffer
+		for (int i = 0; i < 80; i++)
+			buffer[i] = (char)nextChar++;
+
+		//Write both lines
+		disp_ll_write_ddram(ctrlE, 0x00, &buffer[0], 40);
+		disp_ll_write_ddram(ctrlE, 0x40, &buffer[40], 40);
+
+		//Delay
+		if (delay > 0)
+			HAL_Delay(delay);
+	}
+}
+
+/*
+ * Initializes the display to a known-good initial configuration.
+ * ctrlE: E1/E2 (or both) defining controller to interact with.
+ */
+void disp_init(int ctrlE) {
+	//Make sure the timer, used for delays, is enabled
+	HAL_TIM_Base_Start(&htim17);
+
+	//Initial "wake up"; Not sure if needed
+	disp_raw_write_nibble(0b0010, 0, ctrlE);
+	HAL_Delay(40);
+
+	//Initialize function; Documentation shows this twice, not sure if needed.
+	disp_set_func(ctrlE, 1, 0);
+	HAL_Delay(60);
+	disp_set_func(ctrlE, 1, 0);
+	HAL_Delay(60);
+
+	//Set power settings
+	disp_set_power(ctrlE, 1, 0, 0);
+	HAL_Delay(60);
+
+	//Clear display
+	disp_clear_ll(ctrlE);
+	HAL_Delay(60);
+
+	//Confiure scrolling
+	disp_set_entry_mode(ctrlE, 1, 0);
+	HAL_Delay(60);
+	disp_shift(DISP_PIN_EX, 0, 1);
+	HAL_Delay(60);
+
+	//Finally, return home
+	disp_return_home(ctrlE);
+	HAL_Delay(60);
+}
