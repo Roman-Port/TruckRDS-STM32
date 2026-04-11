@@ -1,5 +1,4 @@
-#include <core/views/view_baserds.h>
-#include <core/views/view_rds_groups.h>
+#include <core/views/utility/view_groups.h>
 #include <core/util/textarea.h>
 #include <core/util/display.h>
 #include <core/util/rds.h>
@@ -10,9 +9,9 @@
 #define GROUPS_PER_ROW 4
 #define GROUP_COUNT 16
 
-view_info_t view_rds_groups = (view_info_t) {
-	.cb_open = view_rds_groups_init,
-	.cb_frame = view_rds_groups_tick,
+view_info_t view_utility_groups = (view_info_t) {
+	.cb_open = view_utility_groups_init,
+	.cb_frame = view_utility_groups_tick,
 	.cb_close = 0
 };
 
@@ -32,7 +31,7 @@ static void write_counter(char* output, int outputLen, int value) {
 /*
  * Init function for RDS groups
  */
-void view_rds_groups_init() {
+void view_utility_groups_init() {
 	//Clear
 	disp_clear();
 
@@ -57,7 +56,7 @@ void view_rds_groups_init() {
 /*
  * Tick function for RDS groups
  */
-void view_rds_groups_tick() {
+void view_utility_groups_tick() {
 	//Render counters
 	char buffer[GROUP_WIDTH];
 	int counterLen = GROUP_WIDTH - 4;
@@ -72,7 +71,7 @@ void view_rds_groups_tick() {
 		}
 	}
 
-	//Handle left/right
-	if (core_get_button(BTN_LEFT))
-		core_change_view(&view_rds_details);
+	//Handle back button
+	if (core_get_button(BTN_BACK))
+		menu_reshow();
 }

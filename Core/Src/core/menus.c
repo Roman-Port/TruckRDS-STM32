@@ -37,6 +37,15 @@ static menu_item_t utility_menu[] = {
 				}
 		},
 		{
+				.type = MENU_ITEM_TYPE_VIEW,
+				.text = "View Group Count",
+				.info = {
+						.view = {
+								.view = &view_utility_groups
+						}
+				}
+		},
+		{
 				.type = MENU_ITEM_TYPE_BACK,
 				.text = "Back"
 		},
@@ -83,6 +92,16 @@ static menu_item_t settings_menu[] = {
 						.submenu = {
 								.menu_name = "Factory Reset",
 								.items = settings_factory_menu
+						}
+				}
+		},
+		{
+				.type = MENU_ITEM_TYPE_VIEW,
+				.icon = MENU_ITEM_ICON_PIN,
+				.text = "About",
+				.info = {
+						.view = {
+								.view = &view_settings_about
 						}
 				}
 		},
@@ -137,10 +156,6 @@ static menu_item_t main_menu[] = {
 								.items = settings_menu
 						}
 				}
-		},
-		{
-				.type = MENU_ITEM_TYPE_BTN,
-				.text = "Test 4"
 		},
 		{
 				.type = MENU_ITEM_TYPE_BACK,

@@ -617,3 +617,21 @@ int pidb_read_waypoint(int waypointIndex, char* name, uint16_t* lat, uint16_t* l
 int pidb_get_waypoint_count() {
 	return file_header.waypoint_count;
 }
+
+/*
+ * Reads info from the PIDB header. Requires state to be ready.
+ * dbName: Destination for name, must be at least 17 characters.
+ * dbFileVer: File version copied here.
+ */
+void pidb_copy_info(char* dbName, uint8_t* dbFileVer) {
+	//Copy name to NULL terminator
+	int nameLen = 0;
+	while (nameLen < sizeof(file_header.name) / sizeof(char) && file_header.name[nameLen] != 0) {
+		dbName[nameLen] = file_header.name[nameLen];
+		nameLen++;
+	}
+	dbName[nameLen] = 0;
+
+	//Copy version
+	(*dbFileVer) = file_header.file_version;
+}
