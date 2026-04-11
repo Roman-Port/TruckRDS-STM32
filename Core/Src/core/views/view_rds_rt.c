@@ -22,7 +22,7 @@ view_info_t view_rds_rt = (view_info_t) {
  * Init function for RDS RT, which shows raw RT
  */
 void view_rds_rt_init() {
-	view_baserds_init();
+	view_baserds_init(&view_rds_loss, &view_rds_details);
 
 	//Init text area for RT
 	textarea_init(&ta_rt, 2, 0, 40, 2);
@@ -36,8 +36,6 @@ void view_rds_rt_init() {
  * Tick function for RDS RT
  */
 void view_rds_rt_tick() {
-	view_baserds_tick();
-
 	//Create RT, filtering illegal chars
 	char rt[65];
 	copy_display_rds_field(rds_state.rt, rt, 64);
@@ -82,13 +80,6 @@ void view_rds_rt_tick() {
 		disp_write_char(0x07);
 	}
 
-	//Handle left/right
-	if (core_get_button(BTN_RIGHT))
-		core_change_view(&view_rds_details);
-
-	//Process menu button
-	if (core_get_button(BTN_CLEAR)) {
-		menus_show_mainmenu();
-		return;
-	}
+	//Run everything else
+	view_baserds_tick();
 }

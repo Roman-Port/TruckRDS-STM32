@@ -135,8 +135,8 @@ int main(void)
 	disp_init(DISP_PIN_EX);
 	disp_write_text_at(0, 0, "BrickRDS Initializing...", -1);
 	disp_flush();
-	charset_mark_dirty(0);
-	charset_mark_dirty(1);
+	charset_mark_dirty(CHARSET_DISPLAY_UPPER);
+	charset_mark_dirty(CHARSET_DISPLAY_LOWER);
 
 	//Set up status window
 	textarea_data_t status;

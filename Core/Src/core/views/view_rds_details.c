@@ -26,7 +26,7 @@ textarea_data_t ta_clk;
  * Init function for RDS details
  */
 void view_rds_details_init() {
-	view_baserds_init();
+	view_baserds_init(&view_rds_rt, &view_rds_loss);
 
 	//Set up display
 	disp_write_text_at(2, 0, "PTY:", -1);
@@ -41,7 +41,6 @@ void view_rds_details_init() {
  * Tick function for RDS details
  */
 void view_rds_details_tick() {
-	view_baserds_tick();
 	char buffer[40];
 
 	//Get PTY
@@ -109,15 +108,6 @@ void view_rds_details_tick() {
 	}
 	textarea_copy_text(&ta_clk, buffer);
 
-	//Handle left/right
-	if (core_get_button(BTN_LEFT))
-		core_change_view(&view_rds_rt);
-	else if (core_get_button(BTN_RIGHT))
-		core_change_view(&view_rds_groups);
-
-	//Process menu button
-	if (core_get_button(BTN_CLEAR)) {
-		menus_show_mainmenu();
-		return;
-	}
+	//Run everything else
+	view_baserds_tick();
 }

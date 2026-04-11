@@ -9,6 +9,9 @@
 
 static textarea_data_t ta_pi;
 
+static view_info_t* next_view;
+static view_info_t* prev_view;
+
 static const char* suffix_blank = "";
 static const char* suffix_lp = "-LP";
 static const char* suffix_fm = "-FM";
@@ -44,16 +47,29 @@ static void update_pi(uint16_t pi) {
 	textarea_copy_text(&ta_pi, buffer);
 }
 
+static void update_view() {
+	//Update the PI
+	update_pi(rds_state.pi);
+
+	//Update the PS, only copying legal characters
+	char ps[9];
+	copy_display_rds_field(rds_state.ps, ps, 8);
+	disp_write_text_at(0, 4, ps, 8);
+}
+
 /*
  * Init function for baserds, which provides the upper portion scrolling PS/callsign
  */
-void view_baserds_init() {
-	//Clear display
-	disp_clear(DISP_PIN_EX);
+void view_baserds_init(view_info_t* prevView, view_info_t* nextView) {
+	//Store next/previous menus
+	next_view = nextView;
+	prev_view = prevView;
 
 	//Upload charset
-	charset_change(0, CHARSET_MAIN_UPPER);
-	charset_change(1, CHARSET_MAIN_LOWER);
+	charset_change(CHARSET_MAIN_UPPER, CHARSET_MAIN_LOWER);
+
+	//Clear display
+	disp_clear();
 
 	//Initialize textareas o
 	textarea_init(&ta_pi, 0, 13, 40 - 13, 1);
@@ -72,21 +88,28 @@ void view_baserds_init() {
 
 	//Start RDS
 	rds_enable();
+
+	//Update now
+	update_view();
 }
 
 /*
  * Tick function for baserds
  */
 void view_baserds_tick() {
-	//Update the PI
-	update_pi(rds_state.pi);
+	//Process menu button
+	if (core_get_button(BTN_CLEAR))
+		menus_show_mainmenu();
+	else if (core_get_button(BTN_LEFT))
+		core_change_view(prev_view);
+	else if (core_get_button(BTN_RIGHT))
+		core_change_view(next_view);
+	else {
+		//Update without handling inputs
+		update_view();
 
-	//Update the PS, only copying legal characters
-	char ps[9];
-	copy_display_rds_field(rds_state.ps, ps, 8);
-	disp_write_text_at(0, 4, ps, 8);
-
-	//Reset upon pressing clear
-	if (core_get_button(BTN_BACK))
-		rds_reset();
+		//Reset upon pressing clear
+		if (core_get_button(BTN_BACK))
+			rds_reset();
+	}
 }

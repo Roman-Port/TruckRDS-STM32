@@ -31,37 +31,56 @@ static const uint64_t charsets[][8] = {
 };
 
 /*
- * Updates the current charset of the display controller.
- * display: 0-1, the display controller. 0 is top, 1 is bottom.
- * charsetIndex: The index of the charset to load. Using -1 resets the state but does not load info.
+ * Updates a controller without doing any clearing.
+ * displayIndex: The display to use, 0-1
+ * e: The E pin to assert
+ * charsetIndex: The new charset index
  */
-void charset_change(int display, int charsetIndex) {
-	//Get the E to assert
-	int controllerPin = 0;
-	switch (display) {
-	case 0:
-		controllerPin = DISP_PIN_E1;
-		break;
-	case 1:
-		controllerPin = DISP_PIN_E2;
-		break;
-	}
-
-	//Clear the display - This only needs to happen when the charset is changed, but do it anyways to avoid bugs
-	disp_clear(controllerPin);
-
-	//Check if the charset needs to be reloaded
-	if (loaded_charsets[display] == charsetIndex)
-		return; // Abort and do nothing.
-
+static void update_contorller_charset(int displayIndex, int e, int charsetIndex) {
 	//Update the stored state
-	loaded_charsets[display] = charsetIndex;
+	loaded_charsets[displayIndex] = charsetIndex;
 
 	//If >= 0, load the designated charset
 	if (charsetIndex >= 0) {
 		for (int i = 0; i < 8; i++)
-			disp_upload_font(controllerPin, i, charsets[charsetIndex][i]);
+			disp_upload_font(e, i, charsets[charsetIndex][i]);
 	}
+}
+
+/*
+ * Updates the current charset of the display controller.
+ * upperCharsetIndex: Charset index for upper controller OR -1 for no change
+ * lowerCharsetIndex: Charset index for lower controller OR -1 for no change
+ */
+void charset_change(int upperCharsetIndex, int lowerCharsetIndex) {
+	//Create the masks of displays to be updated observing changes supplied to this and if the charset is currently correct already
+	int dispsToUpdate = 0;
+	if (upperCharsetIndex > -1 && loaded_charsets[0] != upperCharsetIndex)
+		dispsToUpdate |= 0b01;
+	if (lowerCharsetIndex > -1 && loaded_charsets[1] != lowerCharsetIndex)
+		dispsToUpdate |= 0b10;
+
+	//Clear displays to be updated automatically to prevent corrupted characters from appearing
+	if (dispsToUpdate & 0b01) {
+		//Clear+flush upper half
+		disp_clear_line(0);
+		disp_flush_line(0);
+		disp_clear_line(1);
+		disp_flush_line(1);
+	}
+	if (dispsToUpdate & 0b10) {
+		//Clear+flush lower half
+		disp_clear_line(2);
+		disp_flush_line(2);
+		disp_clear_line(3);
+		disp_flush_line(3);
+	}
+
+	//Upload changes
+	if (dispsToUpdate & 0b01)
+		update_contorller_charset(0, DISP_PIN_E1, upperCharsetIndex);
+	if (dispsToUpdate & 0b10)
+		update_contorller_charset(1, DISP_PIN_E2, lowerCharsetIndex);
 }
 
 /*

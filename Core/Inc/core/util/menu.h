@@ -17,6 +17,9 @@
 #define MENU_ITEM_ICON_WRENCH 2
 #define MENU_ITEM_ICON_SCREWDRIVER 3
 #define MENU_ITEM_ICON_TOOLBOX 4
+#define MENU_ITEM_ICON_PIN 5
+#define MENU_ITEM_ICON_RESET 6
+#define MENU_ITEM_ICON_SPONSOR_BLOCK 7
 
 typedef void (*menu_item_btn_func)(void* userCtx);
 

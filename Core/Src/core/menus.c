@@ -67,6 +67,7 @@ static menu_item_t settings_factory_menu[] = {
 static menu_item_t settings_menu[] = {
 		{
 				.type = MENU_ITEM_TYPE_VIEW,
+				.icon = MENU_ITEM_ICON_PIN,
 				.text = "Set Location",
 				.info = {
 						.view = {
@@ -76,6 +77,7 @@ static menu_item_t settings_menu[] = {
 		},
 		{
 				.type = MENU_ITEM_TYPE_SUBMENU,
+				.icon = MENU_ITEM_ICON_RESET,
 				.text = "Factory Reset",
 				.info = {
 						.submenu = {
@@ -100,6 +102,16 @@ static menu_item_t main_menu[] = {
 				.info = {
 						.direct_check = {
 								.value = &user_settings.use_rtp,
+								.callback = generic_save_settings
+						}
+				}
+		},
+		{
+				.type = MENU_ITEM_TYPE_DIRECTCHECK,
+				.text = "RDS DX",
+				.info = {
+						.direct_check = {
+								.value = &user_settings.use_dx,
 								.callback = generic_save_settings
 						}
 				}

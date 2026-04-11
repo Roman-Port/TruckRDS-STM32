@@ -7,6 +7,8 @@
 rds_info_t rds_state;
 
 static int ps_seg_cont = -1; // The number of PS segments sent in order
+static uint16_t last_pi;
+static int last_pi_cont = 0; // Number of times the previous PI has been sent continously
 
 /*
  * Decodes data in group A
@@ -24,11 +26,18 @@ void rds_decode_group_a() {
 	uint16_t pi = rds_blocks[BLOCK_TYPE_A] & 0xFFFF;
 
 	//Check if PI code has changed
-	if (rds_state.pi != pi)
-		rds_reset();
+	if (pi != last_pi) {
+		last_pi_cont = 0;
+	} else {
+		last_pi_cont++;
+	}
+	last_pi = pi;
 
-	//Set PI code
-	rds_state.pi = pi;
+	//If the PI has changed for multiple packets in a row, proceed
+	if (rds_state.pi != last_pi && last_pi_cont >= 3) {
+		rds_reset();
+		rds_state.pi = pi;
+	}
 }
 
 /*
@@ -62,8 +71,19 @@ static void decode_group_0(int ver) {
 	//If have group D, handle PS
 	if (rds_blocks_avail[BLOCK_TYPE_D]) {
 		//Decode the partial PS segments
-		rds_state.ps_partial[ctrl * 2] = (rds_blocks[BLOCK_TYPE_D] >> 8) & 0xFF;
-		rds_state.ps_partial[(ctrl * 2) + 1] = rds_blocks[BLOCK_TYPE_D] & 0xFF;
+		char seg[2];
+		int segIndex = ctrl * 2;
+		seg[0] = (rds_blocks[BLOCK_TYPE_D] >> 8) & 0xFF;
+		seg[1] = rds_blocks[BLOCK_TYPE_D] & 0xFF;
+
+		//If this segment has already been received, make sure it matches
+		if (ctrl == ps_seg_cont && rds_state.ps_partial[segIndex] != seg[0] && rds_state.ps_partial[segIndex + 1] != seg[1]) {
+			ps_seg_cont = -1; // Mark this as invalid
+		}
+
+		//Copy into buffer
+		rds_state.ps_partial[segIndex] = seg[0];
+		rds_state.ps_partial[segIndex + 1] = seg[1];
 
 		//Update the counter of segments
 		if (ctrl == 0)

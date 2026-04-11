@@ -1,0 +1,81 @@
+#include <core/views/view_baserds.h>
+#include <core/views/view_rds_loss.h>
+#include <core/util/textarea.h>
+#include <core/util/display.h>
+#include <core/util/charset.h>
+#include <core/util/rds.h>
+#include <core/views.h>
+#include <core/data.h>
+#include <core/core.h>
+#include <core/menus.h>
+#include <stdio.h>
+
+view_info_t view_rds_loss = (view_info_t) {
+	.cb_open = view_rds_loss_init,
+	.cb_frame = view_rds_loss_tick,
+	.cb_close = 0
+};
+
+static int last_rendered_sync;
+
+static const char* sync_msgs[] = {
+		"NO SYNC ",
+		"SYNCING ",
+		"* SYNC *"
+};
+
+/*
+ * Init function.
+ */
+void view_rds_loss_init() {
+	view_baserds_init(&view_rds_details, &view_rds_rt);
+
+	//Clear state
+	last_rendered_sync = -1;
+
+	//Clear bottom two lines of the display and flush since we are uploading icons
+	disp_clear_line(2);
+	disp_clear_line(3);
+	disp_flush();
+
+	//Write description
+	disp_write_text_at(35, 0, "LOSS:", -1);
+
+	//Invalidate charset
+	charset_mark_dirty(CHARSET_DISPLAY_LOWER);
+
+	//Unpack lines into display ram; It's like this to conserve flash
+	uint64_t packed = 743616712736;
+	uint64_t extraMask = (packed >> (7 * 5)) << 56;
+	uint64_t character;
+	uint64_t line;
+	for (int i = 0; i < 8; i++) {
+		line = packed & 0b11111;
+		packed >>= 5;
+		character = line;
+		for (int l = 0; l < 64; l += 8)
+			character |= line << l;
+		character |= extraMask;
+		disp_upload_font(DISP_PIN_E2, i, character);
+	}
+}
+
+/*
+ * Tick function.
+ */
+void view_rds_loss_tick() {
+	//Render sync message
+	if (rds_sync != last_rendered_sync) {
+		int index = rds_sync > 2 ? 2 : rds_sync;
+		disp_write_text_at(2, 0, sync_msgs[index], -1);
+		last_rendered_sync = rds_sync;
+	}
+
+	//Render loss
+	disp_set_cursor(3, 0);
+	for (int i = 39; i >= 0; i--)
+		disp_write_char(rds_loss[i] & 0b111);
+
+	//Process rest
+	view_baserds_tick();
+}

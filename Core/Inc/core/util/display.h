@@ -131,6 +131,11 @@ void disp_write_char(char data);
 void disp_write_text_at(int row, int col, const char* data, int len);
 
 /*
+ * Flushes only a specific line, 0-3
+ */
+void disp_flush_line(int line);
+
+/*
  * Fluses unsaved changes to the buffer.
  */
 void disp_flush();

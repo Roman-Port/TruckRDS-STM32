@@ -28,6 +28,7 @@ static menu_stack_entry_t menu_stack[8];
 static int menu_stack_index = -1;
 static int menu_selected_item = -1;
 static int menu_icon_buffer = 0; // 0/1 for double buffering of menu item icons
+static int force_menu_reinit = 0; // Set to 1 to force reinitialization on next tick
 
 static const uint64_t icon_checkbox_checked = 0b0000000000000000000111110001101100010101000110110001111100000000;
 static const uint64_t icon_checkbox_unchecked = 0b0000000000000000000111110001000100010001000100010001111100000000;
@@ -38,6 +39,9 @@ static uint64_t menu_icons[] = {
 		0b0000000000010000000100000000100000001000000001100000010100000010, // 2: Wrench
 		0b0000000000011111000100010001111100000000000110000001111100011000, // 3: Screwdriver
 		0b0000000000011111000100010001000100011111000100010001111100000000, // 4: Toolbox
+		0b0000000000000100000001000000101000010001000101010001000100001110, // 5: Pin
+		0b0000000000011110000100000001001000010111000100100001001000011110, // 6: Reset
+		0b0000000000001110000100010001110100010001000101110001000100001110, // 7: Sponsor block
 };
 
 /*
@@ -74,14 +78,11 @@ void menu_show(const char* name, const menu_item_t* items) {
 	menu_stack[menu_stack_index].item_count = itemCount;
 	menu_stack[menu_stack_index].items = items;
 
-	//Reset selected item to force redraw
-	menu_selected_item = -1;
+	//Enqueue re-init
+	force_menu_reinit = 1;
 
 	//Switch views
 	core_change_view(&view_menu);
-
-	//Re-run init function
-	view_menu_init();
 }
 
 /*
@@ -96,11 +97,8 @@ void menu_back() {
 		//Change views
 		core_change_view(menu_prev_view);
 	} else {
-		//Reset selected item to force redraw
-		menu_selected_item = -1;
-
-		//Perform init
-		view_menu_init();
+		//Enqueue reinit
+		force_menu_reinit = 1;
 	}
 }
 
@@ -221,9 +219,16 @@ void view_menu_init() {
 
 	//Reset selected item to force redraw
 	menu_selected_item = -1;
+
+	//Clear flag
+	force_menu_reinit = 0;
 }
 
 void view_menu_tick() {
+	//Check if reinit is forced
+	if (force_menu_reinit)
+		view_menu_init();
+
 	//Check inputs
 	if (core_get_button(BTN_LEFT) && menu_stack[menu_stack_index].selected_index > 0)
 		menu_stack[menu_stack_index].selected_index--;
@@ -269,8 +274,8 @@ void view_menu_tick() {
 		menu_selected_item = menu_stack[menu_stack_index].selected_index;
 
 		//Clear display charsets
-		charset_mark_dirty(0);
-		charset_mark_dirty(1);
+		charset_mark_dirty(CHARSET_DISPLAY_UPPER);
+		charset_mark_dirty(CHARSET_DISPLAY_LOWER);
 
 		//Get offset for charset for double buffering
 		uint8_t iconOffset = 0;

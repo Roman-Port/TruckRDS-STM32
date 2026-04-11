@@ -100,6 +100,7 @@ extern uint16_t rds_blocks[_BLOCK_TYPE_COUNT]; // Block data
 extern int rds_blocks_avail[_BLOCK_TYPE_COUNT]; // Set to 1 if block is available
 extern int rds_blocks_corrected[_BLOCK_TYPE_COUNT]; // Has a bit set if the block was corrected
 extern int rds_sync;
+extern uint8_t rds_loss[40]; // Holds info for packet loss in format the display uses. That is, only the lower 3 bits are used of each byte
 
 extern rds_info_t rds_state;
 

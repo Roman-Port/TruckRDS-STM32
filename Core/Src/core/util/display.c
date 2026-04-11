@@ -239,9 +239,9 @@ void disp_clear() {
  * lineNum: The line number, 0-3, to use.
  */
 void disp_clear_line(int lineNum) {
-	disp_set_cursor(lineNum, 0);
+	lineNum *= 40;
 	for (int i = 0; i < 40; i++)
-		disp_canvas[i] = ' ';
+		disp_canvas[lineNum + i] = ' ';
 }
 
 /*
@@ -299,14 +299,22 @@ void disp_write_text_at(int row, int col, const char* data, int len) {
 }
 
 /*
+ * Flushes only a specific line, 0-3
+ */
+void disp_flush_line(int line) {
+	int e = line <= 1 ? DISP_PIN_E1 : DISP_PIN_E2;
+	int addr = line % 2 == 0 ? 0 : 0x40;
+	int offset = line * 40;
+	disp_ll_write_ddram(e, addr, &disp_canvas[offset], 40);
+}
+
+/*
  * Fluses unsaved changes to the buffer.
  */
 void disp_flush() {
 	//For now, just copy all
-	disp_ll_write_ddram(DISP_PIN_E1, 0, &disp_canvas[0], 40);
-	disp_ll_write_ddram(DISP_PIN_E1, 0x40, &disp_canvas[40], 40);
-	disp_ll_write_ddram(DISP_PIN_E2, 0, &disp_canvas[80], 40);
-	disp_ll_write_ddram(DISP_PIN_E2, 0x40, &disp_canvas[120], 40);
+	for (int i = 0; i < 4; i++)
+		disp_flush_line(i);
 }
 
 /*
