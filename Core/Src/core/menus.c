@@ -2,11 +2,15 @@
 #include <core/views.h>
 #include <core/util/menu.h>
 #include <core/util/settings.h>
+#include <core/util/fs.h>
 
 static void factory_reset_confirmed(void* ctx) {
-	//Clear and save
+	//Clear and save user settings
 	user_settings_default(0);
 	user_settings_save();
+
+	//Nuke filesystem
+	fs_wipe();
 
 	//Back out to previous menu
 	menu_back();

@@ -16,6 +16,7 @@
 #include <core/util/display.h>
 #include <core/util/flash.h>
 #include <core/util/rds.h>
+#include <core/util/fs.h>
 #include <core/views.h>
 #include "main.h"
 
@@ -31,6 +32,8 @@ view_info_t view_bootutil_flash_prg = (view_info_t) {
 	.cb_frame = bootutils_flash_program_tick,
 	.cb_close = 0
 };
+
+typedef void (*exec_uploaded_func)();
 
 static uint8_t packet_buffer[256]; // Buffer used for storing packet info for both TX and RX
 static uint32_t sync_search = 0; // Shift register used for searching for sync
@@ -109,6 +112,14 @@ static uint32_t decode_be_int32(int offset) {
 			(((uint32_t)packet_buffer[offset + 1]) << 16) |
 			(((uint32_t)packet_buffer[offset + 2]) << 8) |
 			(((uint32_t)packet_buffer[offset + 3]) << 0);
+}
+
+/*
+ * Encodes a big endian uint16 at the offset within the packet buffer.
+ */
+static void encode_be_int16(uint8_t offset, uint16_t value) {
+	packet_buffer[offset + 0] = (uint8_t)(value >> 8);
+	packet_buffer[offset + 1] = (uint8_t)(value & 0xFF);
 }
 
 /*
@@ -249,7 +260,7 @@ static void proc_packet_write(int len) {
 
 static void proc_packet_erase_sectors(int len) {
 	//Make sure length is sensible
-	if (len == 8) {
+	if (len != 8) {
 		//Error
 		tx_packet(RESULT_CODE_ERROR, 0);
 		return;
@@ -268,6 +279,41 @@ static void proc_packet_erase_sectors(int len) {
 
 	//Send result
 	tx_packet(RESULT_CODE_OK, 0);
+}
+
+static void proc_packet_read_layout(int len) {
+	//Encode information about the flash layout
+	encode_be_int16(0, FLASH_SIZE_SECTORS);
+	encode_be_int16(2, FLASH_SECTOR_SIZE);
+	encode_be_int16(4, FLASH_REGION_SETTINGS_SEC);
+	encode_be_int16(6, FLASH_REGION_SETTINGS_LEN);
+	encode_be_int16(8, FLASH_REGION_PIDB_SEC);
+	encode_be_int16(10, FLASH_REGION_PIDB_LEN);
+	encode_be_int16(12, FLASH_REGION_FS_SEC);
+	encode_be_int16(14, FLASH_REGION_FS_LEN);
+
+	//Send result
+	tx_packet(RESULT_CODE_OK, 8 * 2);
+}
+
+static void proc_packet_delete_file(int len) {
+	//Make sure length is sensible
+	if (len != 4) {
+		//Error
+		tx_packet(RESULT_CODE_ERROR, 0);
+		return;
+	}
+
+	//Get start sector and number of sectors
+	uint32_t fileIndex = decode_be_int32(0);
+
+	//Initialize FS and delete
+	fs_init();
+	int status = fs_file_delete(fileIndex);
+
+	//Create buffer with error code, or any
+	packet_buffer[0] = (uint8_t)status;
+	tx_packet(status == FS_ERROR_OK ? RESULT_CODE_OK : RESULT_CODE_ERROR, 1);
 }
 
 void bootutils_flash_program_open() {
@@ -308,6 +354,12 @@ void bootutils_flash_program_tick() {
 			break;
 		case 5: /* ERASE SECTORS packet */
 			proc_packet_erase_sectors(len);
+			break;
+		case 6: /* READ_FLASH_LAYOUT packet */
+			proc_packet_read_layout(len);
+			break;
+		case 7: /* DELETE_FILE packet */
+			proc_packet_delete_file(len);
 			break;
 		default: /* Unknown opcode; Send back error */
 			tx_packet(RESULT_CODE_ERROR, 0);

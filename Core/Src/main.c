@@ -76,6 +76,7 @@ static void MX_SPI1_Init(void);
 #include <core/util/pidb.h>
 #include <core/util/settings.h>
 #include <core/util/rds.h>
+#include <core/util/fs.h>
 #include <core/views.h>
 #include <core/core.h>
 #include <stdio.h>
@@ -160,6 +161,26 @@ int main(void)
 		//Clear
 		user_settings_default(0);
 		user_settings_save();
+	}
+
+	//Initialize filesystem
+	textarea_copy_text(&status, "Initializing filesystem...");
+	disp_flush();
+	fs_init();
+	if (fs_status != FS_STATUS_READY) {
+		//Show error
+		textarea_copy_text(&status, "FS corrupt; Press BACK to clear.");
+		disp_flush();
+
+		//Wait for back button
+		while (HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin));
+
+		//Show message
+		textarea_copy_text(&status, "Clearing filesystem...");
+		disp_flush();
+
+		//Clear
+		fs_wipe();
 	}
 
 	//Initialize PI DB

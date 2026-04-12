@@ -4,7 +4,7 @@
 user_settings_info_t user_settings;
 
 #define USER_SETTINGS_CURRENT_VERSION 1
-#define USER_SETTINGS_FLASH_LOCATION 0
+#define USER_SETTINGS_FLASH_LOCATION (FLASH_REGION_SETTINGS_SEC * FLASH_SECTOR_SIZE)
 
 /*
  * Calculates CRC of the user settings struct, ignoring the existing CRC

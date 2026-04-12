@@ -3,6 +3,18 @@
 
 #include <stdint.h>
 
+#define FLASH_SIZE_SECTORS 1000 // number of sectors
+#define FLASH_SECTOR_SIZE 4096 // physical size of a sector, in bytes
+
+#define FLASH_REGION_SETTINGS_SEC 0 // The sector settings live on
+#define FLASH_REGION_SETTINGS_LEN 1 // Number of sectors
+
+#define FLASH_REGION_PIDB_SEC (FLASH_REGION_SETTINGS_SEC + FLASH_REGION_SETTINGS_LEN) // The sector PIDB live on
+#define FLASH_REGION_PIDB_LEN 128 // Number of sectors
+
+#define FLASH_REGION_FS_SEC (FLASH_REGION_PIDB_SEC + FLASH_REGION_PIDB_LEN) // The sector files live on
+#define FLASH_REGION_FS_LEN (FLASH_SIZE_SECTORS - FLASH_REGION_FS_SEC) // Number of sectors
+
 /*
  * Changes properties of flash to remove protections.
  */

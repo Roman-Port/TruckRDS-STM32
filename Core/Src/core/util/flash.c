@@ -90,8 +90,10 @@ void flash_erase_sector(int sector) {
 	//Enable write
 	flash_write_enable();
 
+	//Convert to physical address
+	sector *= FLASH_SECTOR_SIZE;
+
 	//Write the command
-	//TODO: Figure out if the sector is address or the sector index?
 	uint8_t cmd[4] = {
 			0x20,
 			(sector >> 16) & 0xFF,

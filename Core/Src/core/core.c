@@ -76,6 +76,10 @@ void core_tick() {
 	current_frame_btns = pressedBtns & ~last_frame_btns;
 	last_frame_btns = pressedBtns;
 
+	//temp
+	if (current_frame_btns)
+		disp_capture_screenshot_interactive();
+
 	//Tick the view if defined
 	if (current_view != 0 && current_view->cb_frame != 0)
 		current_view->cb_frame();

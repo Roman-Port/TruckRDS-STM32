@@ -162,4 +162,15 @@ void disp_render_test(int ctrlE, int iterations, int delay);
  */
 void disp_init(int ctrlE);
 
+/*
+ * Saves the current display to a file. Returns a FS_ERROR_* value.
+ * outputFileIndex: Set to the FAT file index. Only valid if FS_ERROR_OK is returned
+ */
+int disp_capture_screenshot(int* outputFileIndex);
+
+/*
+ * Captures a new screenshot and displays a message
+ */
+void disp_capture_screenshot_interactive();
+
 #endif /* INC_CORE_UTIL_DISPLAY_H_ */

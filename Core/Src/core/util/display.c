@@ -1,8 +1,11 @@
 // Driver for ST7066U display controller, 4-bit mode
 
 #include <core/util/display.h>
+#include <core/util/fs.h>
 #include <stdint.h>
 #include <assert.h>
+#include <string.h>
+#include <stdio.h>
 #include "stm32c0xx_hal.h"
 #include "main.h"
 
@@ -387,4 +390,79 @@ void disp_init(int ctrlE) {
 	//Finally, return home
 	disp_return_home(ctrlE);
 	HAL_Delay(60);
+}
+
+/*
+ * Saves the current display to a file. Returns a FS_ERROR_* value.
+ * outputFileIndex: Set to the FAT file index. Only valid if FS_ERROR_OK is returned
+ */
+int disp_capture_screenshot(int* outputFileIndex) {
+	//Scan display for first non-control, non-space character to use as a hint
+	char hint[8];
+	memset(hint, 0, sizeof(hint));
+	int copy = -1;
+	for (int i = 0; i < CANVAS_SIZE && copy < 8; i++) {
+		if (disp_canvas[i] > ' ' && copy == -1)
+			copy = 0;
+		if (disp_canvas[i] >= ' ' && copy >= 0)
+			hint[copy++] = disp_canvas[i];
+	}
+
+	//Open a new file
+	int status = fs_file_create(FS_FILE_TYPE_SCREENSHOT, hint, outputFileIndex);
+	if (status != FS_ERROR_OK)
+		return status;
+
+	//Copy canvas data
+	status = fs_file_write((uint8_t*)disp_canvas, CANVAS_SIZE);
+	if (status != FS_ERROR_OK)
+		return status;
+
+	//Close file
+	return fs_file_close(0);
+}
+
+/*
+ * Captures a new screenshot and displays a message
+ */
+void disp_capture_screenshot_interactive() {
+	//Attempt to save
+	int fileIndex;
+	int status = disp_capture_screenshot(&fileIndex);
+
+	//Save first row data as well as cursor
+	char temp[40];
+	int tempCursor = disp_canvas_cursor;
+	memcpy(temp, disp_canvas, sizeof(temp));
+
+	//Format a message to write
+	char msg[40];
+	if (status == FS_ERROR_OK) {
+		//Get name
+		char name[9];
+		memcpy(name, fs_fat.fat[fileIndex].hint, 8);
+		name[8] = 0;
+
+		//Write message
+		sprintf(msg, "Screenshot saved to \"%s\" (%i)", name, fs_fat.fat[fileIndex].file_id);
+	} else {
+		//Write error
+		sprintf(msg, "Screenshot save failed: %i", status);
+	}
+
+	//Write to display
+	disp_write_text_at(0, 0, "*", 1);
+	for (int i = 0; i < 38; i++)
+		disp_write_char(' ');
+	disp_write_text_at(0, 2, msg, -1);
+	disp_write_text_at(0, 39, "*", 1);
+	disp_flush();
+
+	//Delay
+	HAL_Delay(5000);
+
+	//Return old data
+	disp_canvas_cursor = tempCursor;
+	memcpy(disp_canvas, temp, sizeof(temp));
+	disp_flush();
 }

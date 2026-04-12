@@ -3,6 +3,9 @@
 
 #include <stdint.h>
 
+/*
+ * Main user settings
+ */
 typedef struct user_settings_info {
 
 	//SYSTEM
