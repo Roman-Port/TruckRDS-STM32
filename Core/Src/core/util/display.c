@@ -358,20 +358,24 @@ void disp_render_test(int ctrlE, int iterations, int delay) {
 /*
  * Initializes the display to a known-good initial configuration.
  * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * warm: Set to skip first time initialization if this is believed to be a warm reset
  */
-void disp_init(int ctrlE) {
+void disp_init(int ctrlE, int warm) {
 	//Make sure the timer, used for delays, is enabled
 	HAL_TIM_Base_Start(&htim17);
 
-	//Initial "wake up"; Not sure if needed
-	disp_raw_write_nibble(0b0010, 0, ctrlE);
-	HAL_Delay(40);
+	//Skip warm setup steps
+	if (!warm) {
+		//Initial "wake up"; Not sure if needed
+		disp_raw_write_nibble(0b0010, 0, ctrlE);
+		HAL_Delay(40);
 
-	//Initialize function; Documentation shows this twice, not sure if needed.
-	disp_set_func(ctrlE, 1, 0);
-	HAL_Delay(60);
-	disp_set_func(ctrlE, 1, 0);
-	HAL_Delay(60);
+		//Initialize function; Documentation shows this twice, not sure if needed.
+		disp_set_func(ctrlE, 1, 0);
+		HAL_Delay(60);
+		disp_set_func(ctrlE, 1, 0);
+		HAL_Delay(60);
+	}
 
 	//Set power settings
 	disp_set_power(ctrlE, 1, 0, 0);

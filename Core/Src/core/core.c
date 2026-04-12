@@ -1,9 +1,14 @@
-#include <core/core.h>
-#include <core/views.h>
 #include <core/util/display.h>
+#include <core/util/charset.h>
+#include <core/util/textarea.h>
+#include <core/util/flash.h>
+#include <core/util/pidb.h>
+#include <core/util/settings.h>
 #include <core/util/rds.h>
-#include <core/menus.h>
-#include "main.h"
+#include <core/util/fs.h>
+#include <core/views.h>
+#include <core/core.h>
+#include <main.h>
 
 view_info_t* current_view = 0;
 static view_info_t* next_view = 0; // Queued view change
@@ -23,6 +28,73 @@ void core_change_view(view_info_t* view) {
  * Called at program launch from main.
  */
 void core_init() {
+	//Init display and mark internal charsets for both controllers as dirty so charsets will be uploaded. If this was a software reset, skip some init steps
+	disp_clear();
+	disp_init(DISP_PIN_EX, LL_RCC_IsActiveFlag_SFTRST());
+	disp_write_text_at(0, 0, "BrickRDS Initializing...", -1);
+	disp_flush();
+	charset_mark_dirty(CHARSET_DISPLAY_UPPER);
+	charset_mark_dirty(CHARSET_DISPLAY_LOWER);
+
+	//Set up status window
+	textarea_data_t status;
+	textarea_init(&status, 3, 0, 40, 1);
+
+	//Initialize user settings
+	textarea_copy_text(&status, "Initializing settings...");
+	disp_flush();
+	if (!user_settings_load()) {
+		//Show error
+		textarea_copy_text(&status, "Settings corrupt; Press BACK to clear.");
+		disp_flush();
+
+		//Wait for back button
+		while (HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin));
+
+		//Show message
+		textarea_copy_text(&status, "Clearing settings...");
+		disp_flush();
+
+		//Clear
+		user_settings_default(0);
+		user_settings_save();
+	}
+
+	//Initialize filesystem
+	textarea_copy_text(&status, "Initializing filesystem...");
+	disp_flush();
+	fs_init();
+	if (fs_status != FS_STATUS_READY) {
+		//Show error
+		textarea_copy_text(&status, "FS corrupt; Press BACK to clear.");
+		disp_flush();
+
+		//Wait for back button
+		while (HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin));
+
+		//Show message
+		textarea_copy_text(&status, "Clearing filesystem...");
+		disp_flush();
+
+		//Clear
+		fs_wipe();
+	}
+
+	//Initialize PI DB
+	textarea_copy_text(&status, "Initializing PI DB...");
+	disp_flush();
+	pidb_init();
+	if (pidb_status != PIDB_STATUS_READY) {
+		//Show error
+		char buffer[32];
+		sprintf(buffer, "PI DB Init Error %i", pidb_status);
+		textarea_copy_text(&status, buffer);
+		disp_flush();
+
+		//Pause
+		HAL_Delay(5000);
+	}
+
 	//Check for held buttons to figure out where to go next
 	if (!HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin))
 		core_change_view(&view_bootutil_rds_test);

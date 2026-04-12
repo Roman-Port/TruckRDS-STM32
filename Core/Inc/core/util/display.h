@@ -159,8 +159,9 @@ void disp_render_test(int ctrlE, int iterations, int delay);
 /*
  * Initializes the display to a known-good initial configuration.
  * ctrlE: E1/E2 (or both) defining controller to interact with.
+ * warm: Set to skip first time initialization if this is believed to be a warm reset
  */
-void disp_init(int ctrlE);
+void disp_init(int ctrlE, int warm);
 
 /*
  * Saves the current display to a file. Returns a FS_ERROR_* value.

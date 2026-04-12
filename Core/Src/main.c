@@ -69,14 +69,6 @@ static void MX_SPI1_Init(void);
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
 
-#include <core/util/display.h>
-#include <core/util/charset.h>
-#include <core/util/textarea.h>
-#include <core/util/flash.h>
-#include <core/util/pidb.h>
-#include <core/util/settings.h>
-#include <core/util/rds.h>
-#include <core/util/fs.h>
 #include <core/views.h>
 #include <core/core.h>
 #include <stdio.h>
@@ -119,11 +111,6 @@ int main(void)
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
 
-  //If the top two buttons are held, hault (this prevents messing with the display while debugging)
-  if (!HAL_GPIO_ReadPin(BTN_LEFT_GPIO_Port, BTN_LEFT_Pin) && !HAL_GPIO_ReadPin(BTN_RIGHT_GPIO_Port, BTN_RIGHT_Pin)) {
-	  while (1);
-  }
-
   //Setup SPI
   HAL_GPIO_WritePin(FLASH_CS_GPIO_Port, FLASH_CS_Pin, GPIO_PIN_SET);
   HAL_GPIO_WritePin(FLASH_HOLD_GPIO_Port, FLASH_HOLD_Pin, GPIO_PIN_SET);
@@ -131,72 +118,7 @@ int main(void)
   //Wait for display to warm up
   HAL_Delay(400);
 
-	//Init display and mark internal charsets for both controllers as dirty so charsets will be uploaded.
-  	  disp_clear();
-	disp_init(DISP_PIN_EX);
-	disp_write_text_at(0, 0, "BrickRDS Initializing...", -1);
-	disp_flush();
-	charset_mark_dirty(CHARSET_DISPLAY_UPPER);
-	charset_mark_dirty(CHARSET_DISPLAY_LOWER);
 
-	//Set up status window
-	textarea_data_t status;
-	textarea_init(&status, 3, 0, 40, 1);
-
-	//Initialize user settings
-	textarea_copy_text(&status, "Initializing settings...");
-	disp_flush();
-	if (!user_settings_load()) {
-		//Show error
-		textarea_copy_text(&status, "Settings corrupt; Press BACK to clear.");
-		disp_flush();
-
-		//Wait for back button
-		while (HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin));
-
-		//Show message
-		textarea_copy_text(&status, "Clearing settings...");
-		disp_flush();
-
-		//Clear
-		user_settings_default(0);
-		user_settings_save();
-	}
-
-	//Initialize filesystem
-	textarea_copy_text(&status, "Initializing filesystem...");
-	disp_flush();
-	fs_init();
-	if (fs_status != FS_STATUS_READY) {
-		//Show error
-		textarea_copy_text(&status, "FS corrupt; Press BACK to clear.");
-		disp_flush();
-
-		//Wait for back button
-		while (HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin));
-
-		//Show message
-		textarea_copy_text(&status, "Clearing filesystem...");
-		disp_flush();
-
-		//Clear
-		fs_wipe();
-	}
-
-	//Initialize PI DB
-	textarea_copy_text(&status, "Initializing PI DB...");
-	disp_flush();
-	pidb_init();
-	if (pidb_status != PIDB_STATUS_READY) {
-		//Show error
-		char buffer[32];
-		sprintf(buffer, "PI DB Init Error %i", pidb_status);
-		textarea_copy_text(&status, buffer);
-		disp_flush();
-
-		//Pause
-		HAL_Delay(5000);
-	}
 
 	core_init();
 
