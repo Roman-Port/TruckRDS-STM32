@@ -42,6 +42,7 @@ void user_settings_default(uint32_t oldVersion) {
 	if (oldVersion < 1) {
 		user_settings.use_rtp = 1;
 		user_settings.use_dx = 0;
+		user_settings.use_partial = 0;
 		user_settings.location_waypoint = 0;
 		user_settings.location_lat = 0;
 		user_settings.location_lon = 0;

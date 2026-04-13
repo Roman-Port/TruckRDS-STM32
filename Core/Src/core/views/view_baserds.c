@@ -4,6 +4,7 @@
 #include <core/util/charset.h>
 #include <core/util/pidb.h>
 #include <core/util/rds.h>
+#include <core/util/settings.h>
 #include <core/menus.h>
 #include <core/core.h>
 #include <stdio.h>
@@ -54,7 +55,7 @@ static void update_view() {
 
 	//Update the PS, only copying legal characters
 	char ps[9];
-	copy_display_rds_field(rds_state.ps, ps, 8);
+	copy_display_rds_field(user_settings.use_partial ? rds_state.ps_partial : rds_state.ps, ps, 8);
 	disp_write_text_at(0, 4, ps, 8);
 }
 

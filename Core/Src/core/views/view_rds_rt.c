@@ -38,7 +38,7 @@ void view_rds_rt_init() {
 void view_rds_rt_tick() {
 	//Create RT, filtering illegal chars
 	char rt[65];
-	copy_display_rds_field(rds_state.rt, rt, 64);
+	copy_display_rds_field(user_settings.use_partial ? rds_state.rt_partial : rds_state.rt, rt, 64);
 
 	//If RT+ is disabled or not recieved, use regular RT
 	if (!user_settings.use_rtp || !(rds_state.status & RDS_STATUS_RTP_RECEIVED)) {
@@ -49,7 +49,9 @@ void view_rds_rt_tick() {
 		int activeRtBank = (rds_state.status & RDS_STATUS_RT_BANK_B) == RDS_STATUS_RT_BANK_B;
 
 		//Check if RTP is downloaded for this bank, the message is ready, and the active bank matches
-		int rtpValid = (rds_state.status & RDS_STATUS_RTP_READY) && !(rds_state.status & RDS_STATUS_RT_INCOMING) && rds_state.rtp_rt_bank == activeRtBank;
+		int rtpValid = rds_state.rtp_rt_bank == activeRtBank;
+		if (!user_settings.use_partial)
+			rtpValid = rtpValid && (rds_state.status & RDS_STATUS_RTP_READY) && !(rds_state.status & RDS_STATUS_RT_INCOMING);
 
 		//Check which are valid
 		int rtpAValid = rtpValid && rds_state.rtp_tags[0].content_type > 0;

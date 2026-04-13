@@ -15,6 +15,7 @@ typedef struct user_settings_info {
 	//SETTINGS
 	uint8_t use_rtp;
 	uint8_t use_dx;
+	uint8_t use_partial;
 	uint8_t location_waypoint; // Waypoint index+1, 0 meaning unset
 	uint16_t location_lat; // Latitude of user
 	uint16_t location_lon; // Longitude of user

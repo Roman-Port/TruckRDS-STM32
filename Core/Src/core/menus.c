@@ -141,6 +141,16 @@ static menu_item_t main_menu[] = {
 		},
 		{
 				.type = MENU_ITEM_TYPE_DIRECTCHECK,
+				.text = "Show Partial PS/RT",
+				.info = {
+						.direct_check = {
+								.value = &user_settings.use_partial,
+								.callback = generic_save_settings
+						}
+				}
+		},
+		{
+				.type = MENU_ITEM_TYPE_DIRECTCHECK,
 				.text = "RDS DX",
 				.info = {
 						.direct_check = {
