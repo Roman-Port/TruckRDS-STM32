@@ -50,6 +50,15 @@ static menu_item_t utility_menu[] = {
 				}
 		},
 		{
+				.type = MENU_ITEM_TYPE_VIEW,
+				.text = "View RDS Stats",
+				.info = {
+						.view = {
+								.view = &view_utility_stats
+						}
+				}
+		},
+		{
 				.type = MENU_ITEM_TYPE_BACK,
 				.text = "Back"
 		},
