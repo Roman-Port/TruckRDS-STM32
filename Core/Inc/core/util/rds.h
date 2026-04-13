@@ -104,6 +104,9 @@ extern uint8_t rds_loss[40]; // Holds info for packet loss in format the display
 
 extern rds_info_t rds_state;
 
+extern int rds_total_bits;
+extern int rds_total_bits_bad;
+
 /* FUNCTIONS */
 
 /* Begins reciving RDS data from IC. */
@@ -134,5 +137,10 @@ void rds_reset();
  * Utility function to convert from timestamp to a date/time.
  */
 rds_datetime_t rds_convert_timestamp(int timestamp);
+
+/*
+ * Calculates a percentage of BER between 0-max
+ */
+int rds_calc_ber_percent(int max);
 
 #endif /* INC_CORE_UTIL_RDS_H_ */

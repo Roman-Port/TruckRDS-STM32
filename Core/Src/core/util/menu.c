@@ -192,6 +192,7 @@ static void execute_menu_item(const menu_item_t* item) {
 void view_menu_init() {
 	//Clear display
 	disp_clear();
+	disp_flush();
 
 	//Upload up arrow to top display controller, and down arrow to bottom controller
 	disp_upload_font(DISP_PIN_E1, 0x07, 0b0000000000000100000001000000010000000100000111110000111000000100);

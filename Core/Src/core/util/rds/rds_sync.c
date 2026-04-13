@@ -3,6 +3,10 @@
 #include "rds_internal.h"
 #include <core/util/settings.h>
 
+#define BER_SAMPLE_SUBSAMPLES 1 // Number of times a single BER sample is added to (calculated with 256/BLOCK_SIZE)
+#define BER_SAMPLES 64 // The number of BER samples to store
+#define BER_SAMPLE_MAX (BLOCK_LEN * BER_SAMPLE_SUBSAMPLES) // The number of bits a single sample holds
+
 #define bool int
 
 static uint32_t shiftReg = 0;
@@ -11,6 +15,8 @@ uint16_t rds_blocks[_BLOCK_TYPE_COUNT];
 int rds_blocks_avail[_BLOCK_TYPE_COUNT];
 int rds_blocks_corrected[_BLOCK_TYPE_COUNT];
 uint8_t rds_loss[40];
+int rds_total_bits = 0;
+int rds_total_bits_bad = 0;
 
 static int skip = 0;
 static int lastType = BLOCK_TYPE_A;
@@ -102,9 +108,6 @@ static uint32_t handle_errors(uint32_t block, int type, int* recovered, int* err
 
 	//Check if errors are present
 	if (syn) {
-		//Set error flag
-		(*errors) = 1;
-
 		//Check if error correcting is on
 		if (user_settings.use_dx) {
 			// Use the syndrome register to do error correction if errors are present
@@ -127,6 +130,13 @@ static uint32_t handle_errors(uint32_t block, int type, int* recovered, int* err
 		} else {
 			//Mark the block as bad and move on
 			(*recovered) = 0;
+		}
+
+		//Count error bits
+		(*errors) = 0;
+		for (int i = 0; i < BLOCK_LEN; i++) {
+			if ((syn >> i) & 1)
+				(*errors)++;
 		}
 	} else {
 		//Block OK as-is; Clear error flag and set available
@@ -158,6 +168,11 @@ static int is_type_order_sensible(int prevType, int newType) {
 
 static int bits_until_loss_update = 0; // Used for loss stats; Counts down til a new item is submitted
 static int last_block_ok = 0; // Used for loss status; Stores if the current block is OK (1) or not (0)
+static int bad_bits_since_loss_update = BLOCK_LEN; // Counter for good bits decoded since last update
+static int current_ber_sample = 0; // The current sample in the list of BER samples to use
+static int current_ber_sample_subsample = 0; // The number of "subsamples" within a BER sample
+static int ber_samples_available = 0; // The number of samples currently available
+static uint8_t ber_samples[BER_SAMPLES]; // Stores the number of error bits; Used as a circular buffer
 
 /*
  * Decodes a raw symbol (1/0) from the decoder IC.
@@ -169,8 +184,30 @@ static void rds_sync_process_symbol(uint8_t sym) {
 
 	//Every BLOCK_LEN bits, push a group loss value
 	if (bits_until_loss_update <= 0) {
+		//Shift lost in
 		shift_loss_bit(last_block_ok);
+
+		//Update the total/good bits counter
+		rds_total_bits += BLOCK_LEN;
+		rds_total_bits_bad += bad_bits_since_loss_update;
+
+		//Update BER
+		ber_samples[current_ber_sample] += bad_bits_since_loss_update;
+		if (++current_ber_sample_subsample >= BER_SAMPLE_SUBSAMPLES) {
+			//Update count
+			ber_samples_available++;
+			if (ber_samples_available >= BER_SAMPLES)
+				ber_samples_available = BER_SAMPLES - 1;
+
+			//Advance to next sample
+			current_ber_sample = (current_ber_sample + 1) % BER_SAMPLES;
+			ber_samples[current_ber_sample] = 0;
+			current_ber_sample_subsample = 0;
+		}
+
+		//Clear state
 		last_block_ok = 0;
+		bad_bits_since_loss_update = BLOCK_LEN;
 		bits_until_loss_update = BLOCK_LEN;
 	}
 	bits_until_loss_update--;
@@ -247,6 +284,7 @@ static void rds_sync_process_symbol(uint8_t sym) {
 	//Force next run to push to statistics
 	bits_until_loss_update = 0;
 	last_block_ok = rds_blocks_avail[type];
+	bad_bits_since_loss_update = rds_blocks_corrected[type];
 
 	//Test reception of full group; Reset counter at start
 	if (type == BLOCK_TYPE_A) {
@@ -291,4 +329,20 @@ void rds_process() {
 		for (int i = 0; i < read; i++)
 			rds_sync_process_symbol(buffer[i]);
 	} while (read == sizeof(buffer));
+}
+
+/*
+ * Calculates the bit error ratio.
+ * total: Set to the total number of bits clocked.
+ * errors: Set to the number of error bits.
+ */
+void rds_calc_ber(int* total, int* errors) {
+	//Clear
+	*total = ber_samples_available * BER_SAMPLE_MAX;
+	*errors = 0;
+
+	//Calculate all proceeding samples before the current one
+	int read = (current_ber_sample - ber_samples_available) + BER_SAMPLES;
+	for (int i = 0; i < ber_samples_available; i++)
+		(*errors) += ber_samples[read++ % BER_SAMPLES];
 }

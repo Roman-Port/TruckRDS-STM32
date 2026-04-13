@@ -24,6 +24,8 @@ static const char* sync_msgs[] = {
 		"* SYNC *"
 };
 
+static textarea_data_t ta_ber;
+
 /*
  * Init function.
  */
@@ -38,8 +40,12 @@ void view_rds_loss_init() {
 	disp_clear_line(3);
 	disp_flush();
 
-	//Write description
+	//Write text
 	disp_write_text_at(2, 35, "LOSS:", -1);
+	disp_write_text_at(2, 10, "BER:[          ]-", -1);
+
+	//Set up text areas
+	textarea_init(&ta_ber, 2, 27, 6, 1);
 
 	//Invalidate charset
 	charset_mark_dirty(CHARSET_DISPLAY_LOWER);
@@ -75,6 +81,22 @@ void view_rds_loss_tick() {
 	disp_set_cursor(3, 0);
 	for (int i = 39; i >= 0; i--)
 		disp_write_char(rds_loss[i] & 0b111);
+
+	//Calc BER and convert to screen format by counting bits
+	int ber = 30 - rds_calc_ber_percent(30);
+	int berGraphScreen = 0;
+	for (int i = 0; i < ber; i++)
+		berGraphScreen = (berGraphScreen << 1) | 1;
+
+	//Render BER graph
+	disp_set_cursor(2, 15);
+	for (int i = 27; i >= 0; i -= 3)
+		disp_write_char((berGraphScreen >> i) & 0b111);
+
+	//Write BER text
+	char errorBerStr[8];
+	sprintf(errorBerStr, "%i%%", rds_calc_ber_percent(100));
+	textarea_copy_text(&ta_ber, errorBerStr);
 
 	//Process rest
 	view_baserds_tick();

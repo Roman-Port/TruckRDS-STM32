@@ -4,6 +4,7 @@
 #include <core/util/charset.h>
 #include <core/util/pidb.h>
 #include <core/util/rds.h>
+#include <core/menus.h>
 #include <core/core.h>
 #include <stdio.h>
 
@@ -57,6 +58,37 @@ static void update_view() {
 	disp_write_text_at(0, 4, ps, 8);
 }
 
+static void render_sig_meter() {
+	//Calculate BER between 0-100%
+	int ber = rds_calc_ber_percent(100);
+
+	//Scale BER to 0-3 bars
+	int bars = 0;
+	if (ber <= 10)
+		bars = 3;
+	else if (ber <= 30)
+		bars = 2;
+	else if (ber <= 60)
+		bars = 1;
+
+	//Render signal meter
+	disp_set_cursor(0, 1);
+
+	//First bar
+	if (bars == 0)
+		disp_write_char(4); // none
+	else if (bars == 1)
+		disp_write_char(3); // one bar
+	else
+		disp_write_char(1); // two
+
+	//Second bars
+	if (bars == 3)
+		disp_write_char(2); // up
+	else
+		disp_write_char(5); // down
+}
+
 /*
  * Init function for baserds, which provides the upper portion scrolling PS/callsign
  */
@@ -78,8 +110,7 @@ void view_baserds_init(view_info_t* prevView, view_info_t* nextView) {
 	//Render signal meter
 	disp_set_cursor(0, 0);
 	disp_write_char(0x00);
-	disp_write_char(0x01);
-	disp_write_char(0x02);
+	render_sig_meter();
 
 	//Render line below top
 	disp_set_cursor(1, 0);
@@ -97,6 +128,9 @@ void view_baserds_init(view_info_t* prevView, view_info_t* nextView) {
  * Tick function for baserds
  */
 void view_baserds_tick() {
+	//Update signal meter
+	render_sig_meter();
+
 	//Process menu button
 	if (core_get_button(BTN_CLEAR))
 		menus_show_mainmenu();

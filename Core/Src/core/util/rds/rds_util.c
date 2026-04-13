@@ -80,3 +80,18 @@ rds_datetime_t rds_convert_timestamp(int timestamp) {
 	};
 	return result;
 }
+
+/*
+ * Calculates a percentage of BER between 0-max
+ */
+int rds_calc_ber_percent(int max) {
+	//Get BER
+	int rdsTotalBits;
+	int rdsErrorBits;
+	rds_calc_ber(&rdsTotalBits, &rdsErrorBits);
+
+	//Divide to get a ratio 0-100
+	if (rdsTotalBits)
+		return (rdsErrorBits * max) / rdsTotalBits;
+	return 100;
+}
