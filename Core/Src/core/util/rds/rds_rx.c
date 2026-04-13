@@ -5,19 +5,23 @@
 #include "main.h"
 
 #define DMA_BUFFER_SIZE 64
-#define CIRC_BUFFER_SIZE 512
+#define CIRC_BUFFER_SIZE 32
 
 //static uint8_t rds_dma_buffer[DMA_BUFFER_SIZE]); // intermediate buffer used for DMA transfers
-static uint8_t rds_circ_buffer[CIRC_BUFFER_SIZE];
+static uint32_t rds_circ_buffer[CIRC_BUFFER_SIZE];
 static int rds_circ_buffer_avail = 0; // Bits available
 static int rds_circ_buffer_free = CIRC_BUFFER_SIZE; // Bits free
 static int rds_circ_buffer_read = 0; // Read pointer
 static int rds_circ_buffer_write = 0; // Write pointer
 static int rds_is_enabled = 0; // 1 if enabled
 
+static uint32_t rds_fifo;
+static int rds_fifo_avail; // bits available in FIFO
+
 uint32_t rds_start_time; // Start tick of RDS RX
 int rds_dropped_symbols = 0; // Counter of dropped symbols going into the circular buffer
 int rds_received_symbols = 0; // Total symbols recieved counter
+int rds_clk_errors = 0; // Times when the clock was incorrect
 
 #ifdef RDS_DMA_SUPPORTED
 
@@ -80,6 +84,8 @@ void rds_enable() {
 	//Reset state
 	rds_dropped_symbols = 0;
 	rds_received_symbols = 0;
+	rds_fifo = 0;
+	rds_fifo_avail = 32;
 	rds_circ_buffer_avail = 0;
 	rds_circ_buffer_free = CIRC_BUFFER_SIZE;
 	rds_circ_buffer_read = 0;
@@ -114,53 +120,54 @@ void rds_enable() {
 
 /* Raised on interrupt of clocking a bit */
 void rds_clock_it() {
-	//Update counter
-	rds_received_symbols++;
+	//Clock bit to FIFO
+	uint32_t reg = RDS_DAT_GPIO_Port->IDR;
+	rds_clk_errors += (reg >> 1) & 1;
+	rds_fifo = (rds_fifo >> 1) | (reg << 31);
+	rds_fifo_avail--;
 
-	//Clock bit if room
-	if (rds_circ_buffer_free > 0) {
-		//Copy to buffer
-		rds_circ_buffer[rds_circ_buffer_write] = RDS_DAT_GPIO_Port->IDR;
+	//Check if time to push into buffer
+	if (!rds_fifo_avail) {
+		//Update state
+		rds_received_symbols += 32;
+		rds_fifo_avail = 32;
 
-		//Update circular buffer state
-		rds_circ_buffer_write = (rds_circ_buffer_write + 1) % CIRC_BUFFER_SIZE;
-		rds_circ_buffer_free--;
-		rds_circ_buffer_avail++;
-	} else {
-		//Increment counter
-		rds_dropped_symbols++;
+		//Add to buffer
+		if (rds_circ_buffer_free) {
+			//Copy to buffer
+			rds_circ_buffer[rds_circ_buffer_write] = rds_fifo;
+
+			//Update circular buffer state
+			rds_circ_buffer_write = (rds_circ_buffer_write + 1) % CIRC_BUFFER_SIZE;
+			rds_circ_buffer_free--;
+			rds_circ_buffer_avail++;
+		} else {
+			rds_dropped_symbols++;
+		}
 	}
 
 }
 
-/* Reads symbols in the circular buffer to result, returning number of symbols read.
- * result: Output buffer for symbols.
- * count: Maximum nmber of symbols to read.
+/*
+ * Reads a block of 32 symbols.
  */
-int rds_read_cued_symbols(uint8_t* result, int count) {
+int rds_read_cued_symbols(uint32_t* sym) {
 	//Briefly disable interrupts while performing operations
 	__disable_irq();
 
-	//Read until count is reached or we run out of items in the buffer
-	int read = 0;
-	while (read < count && rds_circ_buffer_avail > 0) {
-		//Pop from buffer
-		(*result) = rds_circ_buffer[rds_circ_buffer_read];
-
-		//Update circular buffer state
+	//Check if avail
+	int avail = rds_circ_buffer_avail;
+	if (avail) {
+		(*sym) = rds_circ_buffer[rds_circ_buffer_read];
 		rds_circ_buffer_read = (rds_circ_buffer_read + 1) % CIRC_BUFFER_SIZE;
 		rds_circ_buffer_avail--;
 		rds_circ_buffer_free++;
-
-		//Update loop state
-		read++;
-		result++;
 	}
 
 	//Re-enable interrupts
 	__enable_irq();
 
-	return read;
+	return avail;
 }
 
 /* Disables recepetion of data from IC. */

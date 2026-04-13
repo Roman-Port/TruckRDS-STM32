@@ -94,6 +94,7 @@ typedef struct rds_datetime {
 
 extern int rds_dropped_symbols; // Counter of dropped symbols going into the circular buffer reciving from IC
 extern int rds_received_symbols; // Total symbols recieved
+extern int rds_clk_errors; // Times when the clock was incorrect
 extern uint32_t rds_start_time; // Start time of RDS RX, for debugging
 
 extern uint16_t rds_blocks[_BLOCK_TYPE_COUNT]; // Block data

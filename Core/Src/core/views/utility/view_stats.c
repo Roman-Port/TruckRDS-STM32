@@ -37,7 +37,7 @@ void bootutils_utility_stats_tick() {
 
 	//Create layer 1 info
 	int speed = (rds_received_symbols * 1000) / (HAL_GetTick() - rds_start_time);
-	sprintf(buffer, "L1: DROP=%i SYM=%i RATE=%i", rds_dropped_symbols, rds_received_symbols, speed);
+	sprintf(buffer, "L1: DROP=%i SYM=%i RATE=%i CERR=%i", rds_dropped_symbols, rds_received_symbols, speed, rds_clk_errors);
 	disp_write_text_at(1, 0, buffer, -1);
 	sprintf(buffer, "    BTOTAL=%i BERR=%i", rds_total_bits, rds_total_bits_bad);
 	disp_write_text_at(2, 0, buffer, -1);

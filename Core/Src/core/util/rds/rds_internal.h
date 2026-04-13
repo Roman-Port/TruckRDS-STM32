@@ -9,11 +9,10 @@
 /* Raised on interrupt of clocking a bit */
 void rds_clock_it();
 
-/* Reads symbols in the circular buffer to result, returning number of symbols read.
- * result: Output buffer for symbols.
- * count: Maximum nmber of symbols to read.
+/*
+ * Reads a block of 32 symbols.
  */
-int rds_read_cued_symbols(uint8_t* result, int count);
+int rds_read_cued_symbols(uint32_t* sym);
 
 /*
  * Decodes an entire group.

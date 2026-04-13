@@ -319,16 +319,13 @@ static void rds_sync_process_symbol(uint8_t sym) {
  * Processes incoming data from the IC
  */
 void rds_process() {
-	uint8_t buffer[32];
-	int read;
-	do {
-		//Read from buffer
-		read = rds_read_cued_symbols(buffer, sizeof(buffer));
-
-		//Process
-		for (int i = 0; i < read; i++)
-			rds_sync_process_symbol(buffer[i]);
-	} while (read == sizeof(buffer));
+	uint32_t bits;
+	while (rds_read_cued_symbols(&bits)) {
+		for (int i = 0; i < 32; i++) {
+			rds_sync_process_symbol(bits & 1);
+			bits >>= 1;
+		}
+	}
 }
 
 /*
