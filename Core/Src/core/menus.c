@@ -89,6 +89,16 @@ static menu_item_t settings_menu[] = {
 				}
 		},
 		{
+				.type = MENU_ITEM_TYPE_VIEW,
+				.icon = 0,
+				.text = "PC Mode",
+				.info = {
+						.view = {
+								.view = &view_settings_pcmode
+						}
+				}
+		},
+		{
 				.type = MENU_ITEM_TYPE_SUBMENU,
 				.icon = MENU_ITEM_ICON_RESET,
 				.text = "Factory Reset",
@@ -101,7 +111,7 @@ static menu_item_t settings_menu[] = {
 		},
 		{
 				.type = MENU_ITEM_TYPE_VIEW,
-				.icon = MENU_ITEM_ICON_PIN,
+				.icon = 0,
 				.text = "About",
 				.info = {
 						.view = {

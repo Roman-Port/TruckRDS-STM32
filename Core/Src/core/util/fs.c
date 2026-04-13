@@ -1,5 +1,7 @@
 #include <core/util/flash.h>
 #include <core/util/fs.h>
+#include <core/util/rds.h>
+#include <main.h>
 #include <string.h>
 
 #define FS_MAX_SECTORS 1024 // The max number of sectors supported; If updating, remember to change free_sectors size in FAT
@@ -255,14 +257,29 @@ int fs_file_create(uint8_t fileType, const char* hint, int* fileIndex) {
 		return FS_ERROR_NO_FREE_SECTORS;
 	}
 
+	//Get the date/time from RDS if we can
+	uint32_t timeDay = 0;
+	uint32_t timeTime = 0;
+	if (rds_state.ct_timestamp) {
+		//Convert from minutes/hours
+		timeDay = rds_state.ct_timestamp / (60 * 24);
+		timeTime = rds_state.ct_timestamp % (60 * 24);
+
+		//Convert timestamp from minutes to milliseconds
+		timeTime *= (60 * 1000);
+
+		//Add offset
+		timeTime += HAL_GetTick() - rds_state.ct_captured_at;
+	}
+
 	//Initialize the FAT table entry
 	memset(&fs_fat.fat[current_file_fat_index], 0, sizeof(fs_fat_entry_t));
 	fs_fat.fat[current_file_fat_index].file_type = fileType;
 	fs_fat.fat[current_file_fat_index].file_size = 0;
 	fs_fat.fat[current_file_fat_index].file_id = fs_fat.next_file_id++;
 	fs_fat.fat[current_file_fat_index].start_sector = firstSec + 1;
-	fs_fat.fat[current_file_fat_index].timestamp_day = 0;
-	fs_fat.fat[current_file_fat_index].timestamp_time = 0;
+	fs_fat.fat[current_file_fat_index].timestamp_day = timeDay;
+	fs_fat.fat[current_file_fat_index].timestamp_time = timeTime;
 	copy_file_name_to_entry(&fs_fat.fat[current_file_fat_index], hint);
 
 	//Initialize internal state

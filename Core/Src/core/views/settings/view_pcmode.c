@@ -12,12 +12,13 @@
  */
 
 #include <stdint.h>
-#include <core/views/bootutils/flash_program.h>
 #include <core/util/display.h>
 #include <core/util/flash.h>
 #include <core/util/rds.h>
 #include <core/util/fs.h>
+#include <core/views/settings/view_pcmode.h>
 #include <core/views.h>
+#include <core/core.h>
 #include "main.h"
 
 #define SERIAL_TIMEOUT 100
@@ -27,9 +28,9 @@
 #define RESULT_CODE_ERROR 1
 #define RESULT_CODE_DATA_ERROR 2
 
-view_info_t view_bootutil_flash_prg = (view_info_t) {
-	.cb_open = bootutils_flash_program_open,
-	.cb_frame = bootutils_flash_program_tick,
+view_info_t view_settings_pcmode = (view_info_t) {
+	.cb_open = view_settings_pcmode_open,
+	.cb_frame = view_settings_pcmode_tick,
 	.cb_close = 0
 };
 
@@ -38,8 +39,6 @@ typedef void (*exec_uploaded_func)();
 static uint8_t packet_buffer[256]; // Buffer used for storing packet info for both TX and RX
 static uint32_t sync_search = 0; // Shift register used for searching for sync
 static uint32_t io_address = 0; // The address, automatically incremented, used for reading and writing to flash
-static int stat_rx = 0; // Statistics for GUI
-static int stat_tx = 0; // Statistics for GUI
 
 /*
  * Scans for the sync code and returns 1 on success, otherwise 0 for timeout
@@ -123,24 +122,6 @@ static void encode_be_int16(uint8_t offset, uint16_t value) {
 }
 
 /*
- * Updates stats on the display
- */
-static void update_stats() {
-	//Format TX/RX
-	char buffer[40];
-	sprintf(buffer, "RX: 0x%X / TX: 0x%X", stat_rx, stat_tx);
-
-	//Write to display
-	disp_write_text_at(2, 0, buffer, -1);
-
-	//Format address
-	sprintf(buffer, "ADDR: 0x%X        ", io_address);
-
-	//Write to display
-	disp_write_text_at(3, 0, buffer, -1);
-}
-
-/*
  * Transmits a packet usin data in the data buffer.
  */
 static void tx_packet(uint8_t op, int len) {
@@ -204,9 +185,6 @@ static void proc_packet_set_address(int len) {
 	//Decode big-endian address sent
 	io_address = decode_be_int32(0);
 
-	//Update stats
-	update_stats();
-
 	//Send response
 	tx_packet(RESULT_CODE_OK, 0);
 }
@@ -228,10 +206,6 @@ static void proc_packet_read(int len) {
 	//Increment address
 	io_address += read;
 
-	//Update stats
-	stat_tx += read;
-	update_stats();
-
 	//Send OK result
 	tx_packet(RESULT_CODE_OK, read);
 }
@@ -249,10 +223,6 @@ static void proc_packet_write(int len) {
 
 	//Increment address
 	io_address += len;
-
-	//Update stats
-	stat_rx += len;
-	update_stats();
 
 	//Send OK result
 	tx_packet(RESULT_CODE_OK, 0);
@@ -291,9 +261,10 @@ static void proc_packet_read_layout(int len) {
 	encode_be_int16(10, FLASH_REGION_PIDB_LEN);
 	encode_be_int16(12, FLASH_REGION_FS_SEC);
 	encode_be_int16(14, FLASH_REGION_FS_LEN);
+	encode_be_int16(16, sizeof(fs_fat_t));
 
 	//Send result
-	tx_packet(RESULT_CODE_OK, 8 * 2);
+	tx_packet(RESULT_CODE_OK, 9 * 2);
 }
 
 static void proc_packet_delete_file(int len) {
@@ -316,22 +287,27 @@ static void proc_packet_delete_file(int len) {
 	tx_packet(status == FS_ERROR_OK ? RESULT_CODE_OK : RESULT_CODE_ERROR, 1);
 }
 
-void bootutils_flash_program_open() {
-	//Reset status
-	stat_rx = 0;
-	stat_tx = 0;
+void view_settings_pcmode_open() {
+	//Init
 	io_address = 0;
 
 	//Disable RDS as it causes interrupts
 	rds_disable();
 
 	//Set up display
-	disp_clear(DISP_PIN_EX);
-	disp_write_text_at(0, 0, "PI FLASH PROGRAMMING MODE", -1);
-	disp_write_text_at(1, 0, "Listening on COM1 at 9600 baud.", -1);
+	disp_clear();
+	disp_write_text_at(0, 0, "PC MODE", -1);
+	disp_write_text_at(1, 0, "Connect using ACC port at 9600 baud.", -1);
 }
 
-void bootutils_flash_program_tick() {
+void view_settings_pcmode_tick() {
+	//Check for back button
+	if (core_get_button(BTN_BACK)) {
+		//Re-run init
+		core_init();
+		return;
+	}
+
 	//Read packets
 	uint8_t op;
 	int len;

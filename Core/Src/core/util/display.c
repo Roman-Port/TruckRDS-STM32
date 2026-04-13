@@ -27,6 +27,8 @@
 
 #define DISP_BITBANG_DELAY 100 /* can likely go faster but this is good enough */
 
+static uint64_t custom_chars[16]; // Custom characters loaded on the display, used for screenshot saving
+
 /*
  * Waits a short amount of time for operations.
  * us: Delay in uS
@@ -272,7 +274,7 @@ void disp_write_text(const char* data, int len) {
 
 	//Copy
 	for (int i = 0; i < len; i++) {
-		assert(i >= 0 && i < CANVAS_SIZE);
+		assert(disp_canvas_cursor >= 0 && disp_canvas_cursor < CANVAS_SIZE);
 		disp_canvas[disp_canvas_cursor++] = data[i];
 	}
 }
@@ -327,7 +329,14 @@ void disp_flush() {
  * data: Character data.
  */
 void disp_upload_font(int ctrlE, int index, uint64_t data) {
+	//Upload to display
 	disp_ll_write_cgram(ctrlE, index << 3, (char*)&data, 8);
+
+	//Store in internal buffer for saving screenshots
+	if (ctrlE & DISP_PIN_E1)
+		custom_chars[index] = data;
+	if (ctrlE & DISP_PIN_E2)
+		custom_chars[index + 8] = data;
 }
 
 /*
@@ -421,6 +430,14 @@ int disp_capture_screenshot(int* outputFileIndex) {
 	status = fs_file_write((uint8_t*)disp_canvas, CANVAS_SIZE);
 	if (status != FS_ERROR_OK)
 		return status;
+
+	//Write each CGRAM character
+	for (int i = 0; i < 16; i++) {
+		int status = fs_file_write((uint8_t*)&custom_chars[i], sizeof(uint64_t));
+		if (status != FS_ERROR_OK)
+			return status;
+	}
+
 
 	//Close file
 	return fs_file_close(0);

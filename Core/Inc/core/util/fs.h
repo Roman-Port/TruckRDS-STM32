@@ -34,7 +34,7 @@ typedef struct __attribute__((packed)) fs_fat_entry {
 
 } fs_fat_entry_t;
 
-typedef struct __attribute__((packed)) fs_fat {
+typedef struct __attribute__((packed)) fs_fats {
 
 	uint32_t checksum; // CRC of the whole sector with this set to 0
 	fs_fat_entry_t fat[FS_FILE_COUNT]; // File allocation table

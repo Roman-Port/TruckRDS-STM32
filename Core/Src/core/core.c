@@ -95,13 +95,8 @@ void core_init() {
 		HAL_Delay(5000);
 	}
 
-	//Check for held buttons to figure out where to go next
-	if (!HAL_GPIO_ReadPin(BTN_BACK_GPIO_Port, BTN_BACK_Pin))
-		core_change_view(&view_bootutil_rds_test);
-	else if (!HAL_GPIO_ReadPin(BTN_CLEAR_GPIO_Port, BTN_CLEAR_Pin))
-		core_change_view(&view_bootutil_flash_prg);
-	else
-		core_change_view(&view_rds_rt);
+	//Go to default view
+	core_change_view(&view_rds_rt);
 }
 
 /*
@@ -144,13 +139,17 @@ void core_tick() {
 	if (!HAL_GPIO_ReadPin(BTN_CLEAR_GPIO_Port, BTN_CLEAR_Pin))
 		pressedBtns |= BTN_CLEAR;
 
-	//Get NEW buttons pressed
-	current_frame_btns = pressedBtns & ~last_frame_btns;
-	last_frame_btns = pressedBtns;
-
-	//temp
-	if (current_frame_btns)
+	//Check for specific combos
+	if ((pressedBtns & (BTN_LEFT | BTN_RIGHT)) == (BTN_LEFT | BTN_RIGHT)) {
 		disp_capture_screenshot_interactive();
+		pressedBtns = last_frame_btns;
+	}
+
+	//Get buttons released since last frame
+	current_frame_btns = ~pressedBtns & last_frame_btns;
+
+	//Store raw buttons
+	last_frame_btns = pressedBtns;
 
 	//Tick the view if defined
 	if (current_view != 0 && current_view->cb_frame != 0)

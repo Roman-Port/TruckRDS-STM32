@@ -39,7 +39,7 @@ void view_rds_loss_init() {
 	disp_flush();
 
 	//Write description
-	disp_write_text_at(35, 0, "LOSS:", -1);
+	disp_write_text_at(2, 35, "LOSS:", -1);
 
 	//Invalidate charset
 	charset_mark_dirty(CHARSET_DISPLAY_LOWER);

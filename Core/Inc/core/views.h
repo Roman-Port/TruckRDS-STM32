@@ -3,7 +3,6 @@
 
 #include <core/util/view.h>
 
-extern view_info_t view_bootutil_flash_prg;
 extern view_info_t view_bootutil_rds_test;
 
 extern view_info_t view_rds_rt;
@@ -16,6 +15,7 @@ extern view_info_t view_utility_groups;
 
 extern view_info_t view_settings_location;
 extern view_info_t view_settings_about;
+extern view_info_t view_settings_pcmode;
 
 extern view_info_t view_menu;
 
